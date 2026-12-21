@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>every dino...</title>
+  <style id="custom-font-style"></style>
+  <style>
+    :root {
+      --main-text-color: #535353;
+      --bg-color: #f7f7f7;
+      --panel-bg: #ffffff;
+      --border-color: #535353;
+      --canvas-bg: #ffffff;
+      --game-font: 'Courier New', Courier, 'Lucida Console', monospace;
+    }
+
+    body.night-theme {
+      --bg-color: #121212;
+      --panel-bg: #1e1e1e;
+      --canvas-bg: #171717;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: var(--game-font) !important;
+      image-rendering: pixelated;
+      -webkit-font-smoothing: none;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      background-color: var(--bg-color);
+      color: var(--main-text-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      line-height: 1.5;
+      font-size: 13px;
+      font-weight: bold;
+      transition: background-color 0.45s ease, color 0.3s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 860px;
+    }
+
+    /* Оптимизированная радуга через GPU-композитинг (hue-rotate без перерисовки фона) */
+    .rainbow-active {
+      color: #ff2a2a !important;
+      animation: gpuHueSpin 3.5s linear infinite;
+      will-change: filter;
+    }
+
+    .rainbow-active button,
+    .rainbow-active .hud,
+    .rainbow-active canvas,
+    .rainbow-active .panel,
+    .rainbow-active .panel-header,
+    .rainbow-active input,
+    .rainbow-active th,
+    .rainbow-active td {
+      border-color: #ff2a2a !important;
+      color: #ff2a2a !important;
+    }
+
+    .rainbow-active button {
+      box-shadow: 2px 2px 0px #ff2a2a !important;
+    }
+
+    .rainbow-active button.active-btn {
+      background: #ff2a2a !important;
+      color: var(--panel-bg) !important;
+    }
+
+    @keyframes gpuHueSpin {
+      0% { filter: hue-rotate(0deg); }
+      100% { filter: hue-rotate(360deg); }
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 0 0 14px 0;
+      letter-spacing: 2px;
+      text-transform: lowercase;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      background: var(--panel-bg);
+      color: var(--main-text-color);
+      border: 2px solid var(--border-color);
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 2px 2px 0px var(--border-color);
+      transition: transform 0.05s;
+    }
+
+    button:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    button.active-btn {
+      background: var(--main-text-color);
+      color: var(--panel-bg);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 2px solid var(--border-color);
+      background: var(--panel-bg);
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 230px;
+      border: 2px solid var(--border-color);
+      background: var(--canvas-bg);
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+
+    .panel {
+      display: none;
+      border: 2px solid var(--border-color);
+      background: var(--panel-bg);
+      margin-bottom: 16px;
+      box-shadow: 4px 4px 0px var(--border-color);
+    }
+
+    .panel.open {
+      display: block;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--border-color);
+      background: var(--panel-bg);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      font-size: 13px;
+    }
+
+    .settings-scroll-area {
+      max-height: 55vh;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-scroll-area::-webkit-scrollbar {
+      width: 12px;
+    }
+
+    .settings-scroll-area::-webkit-scrollbar-track {
+      background: #e0e0e0;
+      border-left: 2px solid var(--border-color);
+    }
+
+    .settings-scroll-area::-webkit-scrollbar-thumb {
+      background: var(--main-text-color);
+      border: 2px solid #e0e0e0;
+    }
+
+    .setting-item {
+      border: 2px dashed #9e9e9e;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .setting-title {
+      font-size: 12px;
+    }
+
+    .setting-desc {
+      font-size: 11px;
+      opacity: 0.85;
+      font-weight: normal;
+    }
+
+    .setting-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="file"],
+    input[type="color"] {
+      font-size: 11px;
+      border: 2px solid var(--border-color);
+      padding: 4px;
+      background: var(--panel-bg);
+      color: var(--main-text-color);
+      max-width: 100%;
+    }
+
+    .leaderboard-scroll {
+      max-height: 45vh;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 6px;
+    }
+
+    .offline-info {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: normal;
+    }
+
+    .offline-info h2 {
+      font-size: 16px;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+
+    .offline-info ul {
+      padding-left: 20px;
+      line-height: 1.7;
+    }
+
+    .err-code {
+      margin-top: 12px;
+      font-size: 11px;
+      opacity: 0.75;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="app-root">
+    <h1>every dino...</h1>
+
+    <div class="top-bar">
+      <button id="btn-limbo">🌀 ЛИМБО: ВЫКЛ</button>
+      <button id="btn-noob">🍼 НУБ МОД: ВЫКЛ</button>
+      <button id="btn-hitbox">🟩 ХИТБОКСЫ: ВЫКЛ</button>
+      <button id="btn-night">🌙 НОЧЬ: АВТО</button>
+      <button id="btn-leaders">🏆 Лидеры</button>
+      <button id="btn-settings">⚙ Настройки</button>
+    </div>
+
+    <div class="hud">
+      <span id="hud-time">ВРЕМЯ: 00:00 / 07:24 (0.00%)</span>
+      <span id="hud-density">СЛОЖНОСТЬ: 1.0x (МИН. 1)</span>
+      <span id="hud-score">HI 00000 00000</span>
+    </div>
+
+    <canvas id="game-canvas" width="840" height="230"></canvas>
+
+    <!-- Таблица лидеров -->
+    <div class="panel" id="panel-leaders">
+      <div class="panel-header">
+        <span>🏆 Топ-10 забегов (every dino...)</span>
+        <div>
+          <button id="btn-clear-leaders">Очистить</button>
+          <button onclick="togglePanel('panel-leaders')">✖</button>
+        </div>
+      </div>
+      <div class="leaderboard-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Счёт</th>
+              <th>Прогресс</th>
+              <th>Время</th>
+              <th>Режим</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody id="leaders-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Панель настроек с прокруткой -->
+    <div class="panel" id="panel-settings">
+      <div class="panel-header">
+        <span>⚙ Настройки игры (листайте вниз ↕)</span>
+        <button onclick="togglePanel('panel-settings')">✖</button>
+      </div>
+      <div class="settings-scroll-area">
+        <div class="setting-item">
+          <div class="setting-title">🌀 Лимбо-мод (03:39, вечная ночь, тотальный хаос):</div>
+          <div class="setting-controls">
+            <button id="set-limbo">[ВЫКЛ]</button>
+          </div>
+          <div class="setting-desc">Экстремальное двоение кактусов (14–24 фантома с одинаковой яркостью), толпы миражей и исчезновение динозавра.</div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🍼 Нуб-мод (только для обычного режима):</div>
+          <div class="setting-controls">
+            <button id="set-noob">[ВЫКЛ]</button>
+          </div>
+          <div class="setting-desc">Облегчает тайминги и плотность кактусов. Включение сбрасывает забег и включает «skill issue».</div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🌙 Цикл дня и ночи:</div>
+          <div class="setting-controls">
+            <button id="set-night">[АВТО]</button>
+          </div>
+          <div class="setting-desc">АВТО: смена каждые 700 очков с луной и звёздами. В Лимбо-моде всегда стоит ночь.</div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🟩 Отображение хитбоксов:</div>
+          <div class="setting-controls">
+            <button id="set-hitbox">[ВЫКЛ]</button>
+          </div>
+          <div class="setting-desc">Показывать точные зоны столкновения (недоступно в Лимбо-моде).</div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🦖 Своя текстура динозавра (PNG/JPG):</div>
+          <div class="setting-controls">
+            <input type="file" id="input-dino-tex" accept="image/png, image/jpeg">
+            <button id="reset-dino-tex">Сброс</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🌵 Своя текстура кактусов (PNG/JPG):</div>
+          <div class="setting-controls">
+            <input type="file" id="input-cactus-tex" accept="image/png, image/jpeg">
+            <button id="reset-cactus-tex">Сброс</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🔤 Свой шрифт (TTF/OTF/WOFF):</div>
+          <div class="setting-controls">
+            <input type="file" id="input-font" accept=".ttf,.otf,.woff,.woff2">
+            <button id="reset-font">Сброс</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🎨 Цвет текста (для дневного режима):</div>
+          <div class="setting-controls">
+            <input type="color" id="input-color" value="#535353">
+            <span id="color-label">#535353</span>
+            <button id="reset-color">Сброс</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🌈 Радужный перелив (GPU-ускорение, без лагов):</div>
+          <div class="setting-controls">
+            <button id="set-rainbow">[ВЫКЛ]</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-title">🎵 Музыка забега (играет во время бега):</div>
+          <div class="setting-controls">
+            <input type="file" id="input-music" accept="audio/*">
+            <button id="reset-music">Убрать</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="offline-info">
+      <h2>Нет подключения к Интернету</h2>
+      <p>Попробуйте сделать следующее:</p>
+      <ul>
+        <li>Проверьте сетевые кабели, модем и маршрутизатор.</li>
+        <li>Подключитесь к сети Wi-Fi еще раз.</li>
+        <li><b>Обычный режим (07:24):</b> двойные и тройные группы маленьких кактусов, ритмичные волны и птеродактили на трёх высотах (замедление в последние 20 секунд).</li>
+        <li><b>Лимбо-мод (03:39):</b> вечная ночь, жёсткое двоение и перепутывание кактусов, миражи по всей дороге и исчезновение динозавра.</li>
+      </ul>
+      <div class="err-code">ERR_INTERNET_DISCONNECTED — EVERY_DINO_V5_7</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    const NORMAL_DURATION = 444; // 07:24
+    const LIMBO_DURATION = 219;  // 03:39
+    const GROUND_Y = 202;
+
+    // Состояние режимов и настроек
+    let limboMode = false;
+    let noobMode = false;
+    let showHitboxes = false;
+    let rainbowMode = false;
+    let nightSetting = 'auto';
+    let isNightActive = false;
+
+    let customDayColor = '#535353';
+    let currentFontFamily = "'Courier New', Courier, 'Lucida Console', monospace";
+
+    let dinoImg = null;
+    let cactusImg = null;
+    let bgMusic = new Audio();
+    bgMusic.loop = true;
+
+    // Кэш элементов HUD
+    const hudTimeEl = document.getElementById('hud-time');
+    const hudDensityEl = document.getElementById('hud-density');
+    const hudScoreEl = document.getElementById('hud-score');
+    let lastHudTime = '';
+    let lastHudDensity = '';
+    let lastHudScore = '';
+
+    // Предварительно созданный градиент для skill issue
+    const skillGradient = ctx.createLinearGradient(12, 0, 145, 0);
+    skillGradient.addColorStop(0.0, '#ff1744');
+    skillGradient.addColorStop(0.33, '#ffea00');
+    skillGradient.addColorStop(0.66, '#00e676');
+    skillGradient.addColorStop(1.0, '#2979ff');
+
+    // Состояние забега
+    let isRunning = false;
+    let isGameOver = false;
+    let isVictory = false;
+    let statusBanner = '';
+    let score = 0;
+    let highScore = Number(localStorage.getItem('every_dino_hi') || 0);
+    let elapsedSeconds = 0;
+    let lastTimestamp = 0;
+    let gameSpeed = 6.5;
+    let spawnTimer = 0;
+    let groundOffset = 0;
+    let animTimer = 0;
+    let animFrame = 0;
+    let pteroTimer = 0;
+    let pteroFrame = 0;
+
+    // Состояние исчезновения дино в Лимбо
+    let dinoOpacity = 1;
+    let vanishTimer = 3.5;
+    let vanishDuration = 0;
+
+    const dino = {
+      x: 56,
+      y: GROUND_Y - 44,
+      w: 40,
+      h: 44,
+      duckW: 54,
+      duckH: 26,
+      vy: 0,
+      gravity: 0.72,
+      jumpPower: -12.6,
+      grounded: true,
+      ducking: false
+    };
+
+    let obstacles = [];
+    let mirageCacti = [];
+    let clouds = [
+      { x: 140, y: 42, speed: 0.9 },
+      { x: 430, y: 28, speed: 0.7 },
+      { x: 710, y: 52, speed: 1.0 }
+    ];
+    let stars = Array.from({ length: 18 }, (_, i) => ({
+      x: (i * 53 + 20) % canvas.width,
+      y: 18 + (i * 29) % 85,
+      size: i % 3 === 0 ? 3 : 2
+    }));
+
+    // Пиксельные спрайты 1 в 1 как в Google Chrome T-Rex
+    const SPRITE_DINO_RUN1 = [
+      "          XXXXXXXX  ",
+      "         XXXXXXXXXX ",
+      "         XX XXXXXXX ",
+      "         XXXXXXXXXX ",
+      "         XXXXXXXXXX ",
+      "         XXXXX      ",
+      "         XXXXXXXX   ",
+      "X       XXXXXX      ",
+      "X      XXXXXXX      ",
+      "XX    XXXXXXXXXX    ",
+      "XXX  XXXXXXXXX X    ",
+      "XXXXXXXXXXXXXX      ",
+      " XXXXXXXXXXXXX      ",
+      "  XXXXXXXXXXX       ",
+      "   XXXXXXXXX        ",
+      "    XXXXXXX         ",
+      "    XXX  XX         ",
+      "    XX    X         ",
+      "    XX    XX        ",
+      "    XXX             "
+    ];
+
+    const SPRITE_DINO_RUN2 = [
+      "          XXXXXXXX  ",
+      "         XXXXXXXXXX ",
+      "         XX XXXXXXX ",
+      "         XXXXXXXXXX ",
+      "         XXXXXXXXXX ",
+      "         XXXXX      ",
+      "         XXXXXXXX   ",
+      "X       XXXXXX      ",
+      "X      XXXXXXX      ",
+      "XX    XXXXXXXXXX    ",
+      "XXX  XXXXXXXXX X    ",
+      "XXXXXXXXXXXXXX      ",
+      " XXXXXXXXXXXXX      ",
+      "  XXXXXXXXXXX       ",
+      "   XXXXXXXXX        ",
+      "    XXXXXXX         ",
+      "    XX  XXX         ",
+      "    X    XX         ",
+      "    XX   XX         ",
+      "         XXX        "
+    ];
+
+    const SPRITE_DINO_DEAD = [
+      "          XXXXXXXX  ",
+      "         XXXXXXXXXX ",
+      "         X  XXXXXXX ",
+      "         X  XXXXXXX ",
+      "         XXXXXXXXXX ",
+      "         XXXXX      ",
+      "         XXXXXXXX   ",
+      "X       XXXXXX      ",
+      "X      XXXXXXX      ",
+      "XX    XXXXXXXXXX    ",
+      "XXX  XXXXXXXXX X    ",
+      "XXXXXXXXXXXXXX      ",
+      " XXXXXXXXXXXXX      ",
+      "  XXXXXXXXXXX       ",
+      "   XXXXXXXXX        ",
+      "    XXXXXXX         ",
+      "    XXX  XXX        ",
+      "    XX    XX        ",
+      "    XX    XX        ",
+      "    XXX   XXX       "
+    ];
+
+    const SPRITE_DINO_DUCK1 = [
+      "                 XXXXXXXX  ",
+      "                XXXXXXXXXX ",
+      "                XX XXXXXXX ",
+      "                XXXXXXXXXX ",
+      "X     XXXXXXXXXXXXXXXXXXXX ",
+      "XX   XXXXXXXXXXXXXXXX      ",
+      "XXXXXXXXXXXXXXXXXXXXX      ",
+      " XXXXXXXXXXXXXXXXXXXXX     ",
+      "  XXXXXXXXXXXXXXXXXXX X    ",
+      "    XXXXXXX  XXX           ",
+      "    XX        XX           ",
+      "    XXX       XXX          "
+    ];
+
+    const SPRITE_DINO_DUCK2 = [
+      "                 XXXXXXXX  ",
+      "                XXXXXXXXXX ",
+      "                XX XXXXXXX ",
+      "                XXXXXXXXXX ",
+      "X     XXXXXXXXXXXXXXXXXXXX ",
+      "XX   XXXXXXXXXXXXXXXX      ",
+      "XXXXXXXXXXXXXXXXXXXXX      ",
+      " XXXXXXXXXXXXXXXXXXXXX     ",
+      "  XXXXXXXXXXXXXXXXXXX X    ",
+      "    XXX  XXXXXXX           ",
+      "    XX        XX           ",
+      "    XXX       XXX          "
+    ];
+
+    const SPRITE_PTERO_UP = [
+      "        XX             ",
+      "       XXXX            ",
+      "       XXXXX           ",
+      "      XXXXXX           ",
+      "      XXXXXXX          ",
+      "   XX XXXXXXXX         ",
+      "  XXXXXXXXXXXXXX       ",
+      "XXXXXXXXXXXXXXXXXXXX   ",
+      "   XXXXXXXXXXXXXXXXXX  ",
+      "     XXXXXXXXXXXXXX    ",
+      "       XXXXXXXXXX      ",
+      "                       ",
+      "                       ",
+      "                       ",
+      "                       ",
+      "                       "
+    ];
+
+    const SPRITE_PTERO_DOWN = [
+      "                       ",
+      "                       ",
+      "                       ",
+      "                       ",
+      "                       ",
+      "   XX                  ",
+      "  XXXXXXXXXXXXXX       ",
+      "XXXXXXXXXXXXXXXXXXXX   ",
+      "   XXXXXXXXXXXXXXXXXX  ",
+      "     XXXXXXXXXXXXXX    ",
+      "       XXXXXXXXXX      ",
+      "       XXXXXXX         ",
+      "       XXXXXX          ",
+      "       XXXXX           ",
+      "       XXXX            ",
+      "       XX              "
+    ];
+
+    const SPRITE_CLOUD = [
+      "      XXXXXX        ",
+      "    XXXXXXXXXX      ",
+      "  XXXXXXXXXXXXXX    ",
+      " XXXXXXXXXXXXXXXXXX ",
+      "XXXXXXXXXXXXXXXXXXXX"
+    ];
+
+    function drawPixelMatrix(matrix, x, y, w, h, color) {
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const pw = w / cols;
+      const ph = h / rows;
+      ctx.fillStyle = color;
+      for (let r = 0; r < rows; r++) {
+        const line = matrix[r];
+        for (let c = 0; c < cols; c++) {
+          if (line[c] === 'X') {
+            ctx.fillRect(Math.floor(x + c * pw), Math.floor(y + r * ph), Math.ceil(pw), Math.ceil(ph));
+          }
+        }
+      }
+    }
+
+    // Звуки Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq, duration) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function applyThemeState(force) {
+      let shouldBeNight = false;
+      if (limboMode) {
+        shouldBeNight = true;
+      } else if (nightSetting === 'night') {
+        shouldBeNight = true;
+      } else if (nightSetting === 'day') {
+        shouldBeNight = false;
+      } else {
+        const cycle = Math.floor(score / 700);
+        shouldBeNight = (cycle % 2 === 1);
+      }
+
+      if (!force && shouldBeNight === isNightActive) return;
+
+      isNightActive = shouldBeNight;
+      document.body.classList.toggle('night-theme', isNightActive);
+
+      const effectiveColor = isNightActive ? '#e0e0e0' : customDayColor;
+      document.documentElement.style.setProperty('--main-text-color', effectiveColor);
+      document.documentElement.style.setProperty('--border-color', effectiveColor);
+    }
+
+    function getActiveInkColor() {
+      if (rainbowMode) return '#ff2a2a';
+      return isNightActive ? '#e0e0e0' : customDayColor;
+    }
+
+    function resetRunToStart(reasonText) {
+      isRunning = false;
+      isGameOver = false;
+      isVictory = false;
+      score = 0;
+      elapsedSeconds = 0;
+      obstacles = [];
+      mirageCacti = [];
+      dino.y = GROUND_Y - dino.h;
+      dino.vy = 0;
+      dino.grounded = true;
+      dino.ducking = false;
+      dinoOpacity = 1;
+      vanishTimer = 3.0;
+      vanishDuration = 0;
+      statusBanner = reasonText || '';
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      applyThemeState(true);
+      updateHUD();
+    }
+
+    function togglePanel(id) {
+      const target = document.getElementById(id);
+      const isOpen = target.classList.contains('open');
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+      if (!isOpen) target.classList.add('open');
+    }
+
+    document.getElementById('btn-leaders').onclick = () => {
+      renderLeaderboard();
+      togglePanel('panel-leaders');
+    };
+    document.getElementById('btn-settings').onclick = () => togglePanel('panel-settings');
+
+    function updateTogglesUI() {
+      if (limboMode) {
+        showHitboxes = false;
+        noobMode = false;
+      }
+
+      const btnLimbo = document.getElementById('btn-limbo');
+      const setLimbo = document.getElementById('set-limbo');
+      btnLimbo.textContent = `🌀 ЛИМБО: ${limboMode ? 'ВКЛ' : 'ВЫКЛ'}`;
+      setLimbo.textContent = limboMode ? '[ВКЛ]' : '[ВЫКЛ]';
+      btnLimbo.classList.toggle('active-btn', limboMode);
+
+      const btnNoob = document.getElementById('btn-noob');
+      const setNoob = document.getElementById('set-noob');
+      btnNoob.disabled = limboMode;
+      setNoob.disabled = limboMode;
+      btnNoob.textContent = limboMode ? '🔒 НУБ МОД: НЕТ' : `🍼 НУБ МОД: ${noobMode ? 'ВКЛ' : 'ВЫКЛ'}`;
+      setNoob.textContent = limboMode ? '[НЕДОСТУПНО]' : (noobMode ? '[ВКЛ]' : '[ВЫКЛ]');
+      btnNoob.classList.toggle('active-btn', noobMode && !limboMode);
+
+      const btnHitbox = document.getElementById('btn-hitbox');
+      const setHitbox = document.getElementById('set-hitbox');
+      btnHitbox.disabled = limboMode;
+      setHitbox.disabled = limboMode;
+      btnHitbox.textContent = limboMode ? '🔒 ХИТБОКСЫ: НЕТ' : `🟩 ХИТБОКСЫ: ${showHitboxes ? 'ВКЛ' : 'ВЫКЛ'}`;
+      setHitbox.textContent = limboMode ? '[НЕДОСТУПНО]' : (showHitboxes ? '[ВКЛ]' : '[ВЫКЛ]');
+      btnHitbox.classList.toggle('active-btn', showHitboxes && !limboMode);
+
+      const nightLabels = { auto: 'АВТО', day: 'ДЕНЬ', night: 'НОЧЬ' };
+      const btnNight = document.getElementById('btn-night');
+      const setNight = document.getElementById('set-night');
+      btnNight.disabled = limboMode;
+      setNight.disabled = limboMode;
+      btnNight.textContent = limboMode ? '🌑 НОЧЬ: ЛИМБО' : `🌙 НОЧЬ: ${nightLabels[nightSetting]}`;
+      setNight.textContent = limboMode ? '[ВЕЧНАЯ НОЧЬ]' : `[${nightLabels[nightSetting]}]`;
+
+      document.getElementById('set-rainbow').textContent = rainbowMode ? '[ВКЛ]' : '[ВЫКЛ]';
+      document.getElementById('app-root').classList.toggle('rainbow-active', rainbowMode);
+      applyThemeState(true);
+    }
+
+    document.getElementById('btn-limbo').onclick =
+    document.getElementById('set-limbo').onclick = (e) => {
+      e.target.blur();
+      limboMode = !limboMode;
+      updateTogglesUI();
+      resetRunToStart(limboMode ? 'ЛИМБО ВКЛЮЧЕНО — СТАРТ С НАЧАЛА (03:39)' : 'ОБЫЧНЫЙ РЕЖИМ — СТАРТ С НАЧАЛА (07:24)');
+    };
+
+    document.getElementById('btn-noob').onclick =
+    document.getElementById('set-noob').onclick = (e) => {
+      e.target.blur();
+      if (limboMode) return;
+      noobMode = !noobMode;
+      updateTogglesUI();
+      resetRunToStart(noobMode ? 'НУБ МОД ВКЛЮЧЕН — ЗАБЕГ СБРОШЕН' : 'НУБ МОД ВЫКЛЮЧЕН — ЗАБЕГ СБРОШЕН');
+    };
+
+    document.getElementById('btn-hitbox').onclick =
+    document.getElementById('set-hitbox').onclick = (e) => {
+      e.target.blur();
+      if (limboMode) return;
+      showHitboxes = !showHitboxes;
+      updateTogglesUI();
+    };
+
+    document.getElementById('btn-night').onclick =
+    document.getElementById('set-night').onclick = (e) => {
+      e.target.blur();
+      if (limboMode) return;
+      const order = ['auto', 'night', 'day'];
+      nightSetting = order[(order.indexOf(nightSetting) + 1) % order.length];
+      updateTogglesUI();
+    };
+
+    document.getElementById('set-rainbow').onclick = (e) => {
+      e.target.blur();
+      rainbowMode = !rainbowMode;
+      updateTogglesUI();
+    };
+
+    // Цвет
+    const colorInput = document.getElementById('input-color');
+    colorInput.oninput = (e) => {
+      customDayColor = e.target.value;
+      document.getElementById('color-label').textContent = customDayColor;
+      applyThemeState(true);
+    };
+
+    document.getElementById('reset-color').onclick = () => {
+      customDayColor = '#535353';
+      colorInput.value = customDayColor;
+      document.getElementById('color-label').textContent = customDayColor;
+      applyThemeState(true);
+    };
+
+    // Шрифт
+    document.getElementById('input-font').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      document.getElementById('custom-font-style').textContent = `
+        @font-face { font-family: 'UserCustomFont'; src: url('${url}'); }
+      `;
+      currentFontFamily = "'UserCustomFont', 'Courier New', monospace";
+      document.documentElement.style.setProperty('--game-font', currentFontFamily);
+    };
+
+    document.getElementById('reset-font').onclick = () => {
+      document.getElementById('input-font').value = '';
+      document.getElementById('custom-font-style').textContent = '';
+      currentFontFamily = "'Courier New', Courier, 'Lucida Console', monospace";
+      document.documentElement.style.setProperty('--game-font', currentFontFamily);
+    };
+
+    // Текстуры
+    document.getElementById('input-dino-tex').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => { dinoImg = img; };
+      img.src = URL.createObjectURL(file);
+    };
+    document.getElementById('reset-dino-tex').onclick = () => {
+      dinoImg = null;
+      document.getElementById('input-dino-tex').value = '';
+    };
+
+    document.getElementById('input-cactus-tex').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => { cactusImg = img; };
+      img.src = URL.createObjectURL(file);
+    };
+    document.getElementById('reset-cactus-tex').onclick = () => {
+      cactusImg = null;
+      document.getElementById('input-cactus-tex').value = '';
+    };
+
+    // Музыка
+    document.getElementById('input-music').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      bgMusic.src = URL.createObjectURL(file);
+      if (isRunning) bgMusic.play().catch(() => {});
+    };
+    document.getElementById('reset-music').onclick = () => {
+      bgMusic.pause();
+      bgMusic.src = '';
+      document.getElementById('input-music').value = '';
+    };
+
+    // Таблица лидеров
+    function saveRun(statusText) {
+      const maxDur = limboMode ? LIMBO_DURATION : NORMAL_DURATION;
+      const pct = Math.min(100, (elapsedSeconds / maxDur) * 100).toFixed(2);
+      const list = JSON.parse(localStorage.getItem('every_dino_leaders') || '[]');
+      list.push({
+        score: Math.floor(score),
+        progress: `${pct}%`,
+        time: formatTime(elapsedSeconds),
+        mode: limboMode ? 'ЛИМБО' : (noobMode ? 'НУБ МОД' : 'ОБЫЧНЫЙ'),
+        status: statusText
+      });
+      list.sort((a, b) => b.score - a.score);
+      localStorage.setItem('every_dino_leaders', JSON.stringify(list.slice(0, 10)));
+    }
+
+    function renderLeaderboard() {
+      const list = JSON.parse(localStorage.getItem('every_dino_leaders') || '[]');
+      const tbody = document.getElementById('leaders-body');
+      tbody.innerHTML = list.length
+        ? list.map((item, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${String(item.score).padStart(5, '0')}</td>
+              <td>${item.progress || '0.00%'}</td>
+              <td>${item.time}</td>
+              <td>${item.mode}</td>
+              <td>${item.status}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6">Пока нет забегов</td></tr>';
+    }
+
+    document.getElementById('btn-clear-leaders').onclick = () => {
+      localStorage.removeItem('every_dino_leaders');
+      renderLeaderboard();
+    };
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function startOrJump() {
+      if (!isRunning || isGameOver || isVictory) {
+        isRunning = true;
+        isGameOver = false;
+        isVictory = false;
+        statusBanner = '';
+        score = 0;
+        elapsedSeconds = 0;
+        obstacles = [];
+        mirageCacti = [];
+        dino.y = GROUND_Y - dino.h;
+        dino.vy = 0;
+        dino.grounded = true;
+        dino.ducking = false;
+        dinoOpacity = 1;
+        vanishTimer = 2.8;
+        vanishDuration = 0;
+        lastTimestamp = performance.now();
+        applyThemeState(true);
+        if (bgMusic.src) {
+          bgMusic.currentTime = 0;
+          bgMusic.play().catch(() => {});
+        }
+        playBeep(520, 0.09);
+        return;
+      }
+
+      if (dino.grounded) {
+        dino.vy = dino.jumpPower;
+        dino.grounded = false;
+        dino.ducking = false;
+        playBeep(440, 0.08);
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        startOrJump();
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        if (isRunning && !isGameOver && !isVictory) {
+          if (dino.grounded) {
+            dino.ducking = true;
+          } else {
+            dino.vy += 4.5;
+          }
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowDown') {
+        dino.ducking = false;
+      }
+    });
+
+    canvas.addEventListener('mousedown', startOrJump);
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      startOrJump();
+    });
+
+    function createLimboPhantomProfile(singleCacti) {
+      const count = 14 + Math.floor(Math.random() * 11); // 14-24 клона на один кактус
+      const phantoms = [];
+      for (let c = 0; c < count; c++) {
+        const spec = singleCacti[Math.floor(Math.random() * singleCacti.length)];
+        phantoms.push({
+          ampX: 28 + Math.random() * 145,       // разброс вправо и влево до 170px
+          freq: 1.6 + Math.random() * 2.8,        // разная частота метания
+          phaseOffset: Math.random() * Math.PI * 2,
+          altSpec: spec,
+          alphaBase: 0.55 + Math.random() * 0.42  // почти такая же яркость как у настоящего
+        });
+      }
+      return phantoms;
+    }
+
+    function spawnWave(currentMinute) {
+      const singleCacti = [
+        { w: 18, h: 36 },
+        { w: 20, h: 42 },
+        { w: 22, h: 48 }
+      ];
+
+      const pteroChance = noobMode ? 0.22 : Math.min(0.36, 0.22 + (currentMinute - 1) * 0.025);
+      if (!limboMode && elapsedSeconds >= 25 && Math.random() < pteroChance) {
+        const heights = [
+          GROUND_Y - 34,
+          GROUND_Y - 58,
+          GROUND_Y - 88
+        ];
+        const py = heights[Math.floor(Math.random() * heights.length)];
+        obstacles.push({
+          kind: 'ptero',
+          x: canvas.width + 20,
+          y: py,
+          w: 46,
+          h: 32,
+          phase: 0
+        });
+        return;
+      }
+
+      const doubleClusterChance = limboMode ? 0.65 : (noobMode ? 0.2 : Math.min(0.65, 0.25 + (currentMinute - 1) * 0.06));
+      const countInCluster = Math.random() < doubleClusterChance
+        ? (limboMode ? (Math.random() < 0.55 ? 3 : 2) : (currentMinute >= 4 && !noobMode && Math.random() < 0.35 ? 3 : 2))
+        : 1;
+
+      const startX = canvas.width + 20;
+
+      if (countInCluster > 1) {
+        for (let k = 0; k < countInCluster; k++) {
+          const small = singleCacti[0];
+          obstacles.push({
+            kind: 'cactus',
+            x: startX + k * 21,
+            y: GROUND_Y - small.h,
+            w: small.w,
+            h: small.h,
+            phase: Math.random() * Math.PI * 2,
+            swapTarget: singleCacti[Math.floor(Math.random() * singleCacti.length)],
+            limboPhantoms: limboMode ? createLimboPhantomProfile(singleCacti) : null
+          });
+        }
+      } else {
+        const base = singleCacti[Math.floor(Math.random() * singleCacti.length)];
+        obstacles.push({
+          kind: 'cactus',
+          x: startX,
+          y: GROUND_Y - base.h,
+          w: base.w,
+          h: base.h,
+          phase: Math.random() * Math.PI * 2,
+          swapTarget: singleCacti[Math.floor(Math.random() * singleCacti.length)],
+          limboPhantoms: limboMode ? createLimboPhantomProfile(singleCacti) : null
+        });
+      }
+
+      if (!limboMode && !noobMode) {
+        const secondWaveChance = Math.min(0.55, 0.14 + (currentMinute - 1) * 0.065);
+        if (Math.random() < secondWaveChance) {
+          const gapPx = Math.max(165, 225 - currentMinute * 7);
+          const secondIsDouble = Math.random() < 0.45;
+          const subCount = secondIsDouble ? 2 : 1;
+          for (let k = 0; k < subCount; k++) {
+            const cSpec = secondIsDouble ? singleCacti[0] : singleCacti[Math.floor(Math.random() * singleCacti.length)];
+            obstacles.push({
+              kind: 'cactus',
+              x: startX + 45 + gapPx + k * 21,
+              y: GROUND_Y - cSpec.h,
+              w: cSpec.w,
+              h: cSpec.h,
+              phase: 0
+            });
+          }
+        }
+      }
+
+      // В Лимбо-моде засыпаем дорогу толпами независимых фейковых кактусов с разной скоростью
+      if (limboMode) {
+        const mirageBatch = 4 + Math.floor(Math.random() * 5); // 4-8 миражей за волну
+        for (let mIdx = 0; mIdx < mirageBatch; mIdx++) {
+          const m = singleCacti[Math.floor(Math.random() * singleCacti.length)];
+          mirageCacti.push({
+            x: canvas.width + 20 + Math.random() * 340,
+            y: GROUND_Y - m.h,
+            w: m.w,
+            h: m.h,
+            speedMult: 0.55 + Math.random() * 0.95,
+            wobblePhase: Math.random() * Math.PI * 2,
+            alpha: 0.45 + Math.random() * 0.48
+          });
+        }
+      }
+    }
+
+    function updateHUD() {
+      const maxDur = limboMode ? LIMBO_DURATION : NORMAL_DURATION;
+      const pct = Math.min(100, (elapsedSeconds / maxDur) * 100).toFixed(2);
+      const currentMinute = Math.floor(elapsedSeconds / 60) + 1;
+      const diffLevel = limboMode
+        ? (2.2 + (elapsedSeconds / LIMBO_DURATION) * 3.8).toFixed(1)
+        : (noobMode ? (0.8 + (currentMinute - 1) * 0.12).toFixed(1) : (1.0 + (currentMinute - 1) * 0.35).toFixed(1));
+
+      const tStr = `ВРЕМЯ: ${formatTime(elapsedSeconds)} / ${formatTime(maxDur)} (${pct}%)`;
+      const dStr = `СЛОЖНОСТЬ: ${diffLevel}x (МИН. ${currentMinute})`;
+      const sStr = `HI ${String(highScore).padStart(5, '0')} ${String(Math.floor(score)).padStart(5, '0')}`;
+
+      if (tStr !== lastHudTime) {
+        hudTimeEl.textContent = tStr;
+        lastHudTime = tStr;
+      }
+      if (dStr !== lastHudDensity) {
+        hudDensityEl.textContent = dStr;
+        lastHudDensity = dStr;
+      }
+      if (sStr !== lastHudScore) {
+        hudScoreEl.textContent = sStr;
+        lastHudScore = sStr;
+      }
+    }
+
+    function update(dt) {
+      clouds.forEach(c => {
+        c.x -= (isRunning ? gameSpeed * 0.16 : 0.35) * c.speed;
+        if (c.x < -60) c.x = canvas.width + 40;
+      });
+
+      if (!isRunning || isGameOver || isVictory) return;
+
+      const maxDur = limboMode ? LIMBO_DURATION : NORMAL_DURATION;
+      elapsedSeconds += dt;
+
+      if (elapsedSeconds >= maxDur) {
+        elapsedSeconds = maxDur;
+        isVictory = true;
+        isRunning = false;
+        bgMusic.pause();
+        playBeep(880, 0.45);
+        saveRun(limboMode ? 'ПОБЕДА ЛИМБО!' : 'ПОБЕДА 07:24!');
+        updateHUD();
+        return;
+      }
+
+      const currentMinute = Math.floor(elapsedSeconds / 60) + 1;
+      const timeRemaining = NORMAL_DURATION - elapsedSeconds;
+      const isFinalSlowdown = !limboMode && timeRemaining <= 20;
+
+      let simScale = 1.0;
+      if (isFinalSlowdown) {
+        const slowFactor = Math.max(0.38, timeRemaining / 20);
+        simScale = 0.42 + 0.58 * slowFactor;
+      }
+
+      if (limboMode) {
+        const progressRatio = elapsedSeconds / LIMBO_DURATION;
+        gameSpeed = 10.2 + progressRatio * 6.8;
+      } else if (noobMode) {
+        gameSpeed = (5.8 + Math.min(1.0, (currentMinute - 1) * 0.14)) * simScale;
+      } else {
+        gameSpeed = (6.6 + Math.min(1.4, (currentMinute - 1) * 0.18)) * simScale;
+      }
+
+      score += dt * (limboMode ? 28 : 16);
+      if (score > highScore) {
+        highScore = Math.floor(score);
+        localStorage.setItem('every_dino_hi', highScore);
+      }
+
+      applyThemeState(false);
+      updateHUD();
+
+      animTimer += dt * simScale;
+      if (animTimer >= 0.085) {
+        animTimer = 0;
+        animFrame = 1 - animFrame;
+      }
+
+      pteroTimer += dt * simScale;
+      if (pteroTimer >= 0.16) {
+        pteroTimer = 0;
+        pteroFrame = 1 - pteroFrame;
+      }
+
+      if (limboMode) {
+        if (vanishDuration > 0) {
+          vanishDuration -= dt;
+          dinoOpacity = Math.max(0, dinoOpacity - dt * 6);
+        } else {
+          dinoOpacity = Math.min(1, dinoOpacity + dt * 5);
+          vanishTimer -= dt;
+          if (vanishTimer <= 0) {
+            vanishDuration = 0.65 + Math.random() * 0.7;
+            vanishTimer = 2.6 + Math.random() * 2.4;
+          }
+        }
+      } else {
+        dinoOpacity = 1;
+      }
+
+      const activeH = dino.ducking && dino.grounded ? dino.duckH : dino.h;
+      if (!dino.grounded) {
+        dino.vy += dino.gravity * simScale;
+        dino.y += dino.vy * simScale;
+        if (dino.y >= GROUND_Y - dino.h) {
+          dino.y = GROUND_Y - dino.h;
+          dino.vy = 0;
+          dino.grounded = true;
+        }
+      } else {
+        dino.y = GROUND_Y - activeH;
+      }
+
+      groundOffset = (groundOffset + gameSpeed) % 40;
+
+      spawnTimer -= dt * simScale;
+      if (spawnTimer <= 0) {
+        spawnWave(currentMinute);
+        if (limboMode) {
+          spawnTimer = Math.max(0.48, 0.96 - (elapsedSeconds / LIMBO_DURATION) * 0.42) + Math.random() * 0.3;
+        } else if (noobMode) {
+          spawnTimer = Math.max(0.95, 1.55 - (currentMinute - 1) * 0.06) + Math.random() * 0.55;
+        } else {
+          const baseGap = Math.max(0.75, 1.35 - (currentMinute - 1) * 0.08);
+          spawnTimer = baseGap + Math.random() * 0.48;
+        }
+      }
+
+      for (let i = mirageCacti.length - 1; i >= 0; i--) {
+        const m = mirageCacti[i];
+        m.x -= gameSpeed * m.speedMult;
+        m.wobblePhase += dt * 11;
+        if (m.x < -160) mirageCacti.splice(i, 1);
+      }
+
+      const playerW = dino.ducking && dino.grounded ? dino.duckW : dino.w;
+      const playerH = activeH;
+      const px = dino.x + 6;
+      const py = dino.y + 4;
+      const pw = playerW - 12;
+      const ph = playerH - 6;
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= gameSpeed;
+        obs.phase += dt * 11;
+
+        const ox = obs.x + (obs.kind === 'ptero' ? 5 : 3);
+        const oy = obs.y + (obs.kind === 'ptero' ? 9 : 4);
+        const ow = obs.w - (obs.kind === 'ptero' ? 10 : 6);
+        const oh = obs.h - (obs.kind === 'ptero' ? 16 : 6);
+
+        if (px < ox + ow && px + pw > ox && py < oy + oh && py + ph > oy) {
+          isGameOver = true;
+          isRunning = false;
+          dino.ducking = false;
+          dinoOpacity = 1;
+          bgMusic.pause();
+          playBeep(150, 0.32);
+          saveRun('ПОРАЖЕНИЕ');
+        }
+
+        if (obs.x + obs.w < -220) {
+          obstacles.splice(i, 1);
+        }
+      }
+    }
+
+    function drawCactusClassic(x, y, w, h, color) {
+      if (cactusImg) {
+        ctx.drawImage(cactusImg, x, y, w, h);
+        return;
+      }
+      ctx.fillStyle = color;
+      const stemW = Math.max(5, Math.floor(w * 0.34));
+      const stemX = Math.floor(x + (w - stemW) / 2);
+      ctx.fillRect(stemX, Math.floor(y), stemW, Math.floor(h));
+      ctx.fillRect(Math.floor(x), Math.floor(y + h * 0.28), Math.floor(w * 0.45), Math.max(3, Math.floor(h * 0.13)));
+      ctx.fillRect(Math.floor(x), Math.floor(y + h * 0.14), Math.max(3, Math.floor(w * 0.2)), Math.floor(h * 0.28));
+      ctx.fillRect(Math.floor(x + w * 0.55), Math.floor(y + h * 0.38), Math.floor(w * 0.45), Math.max(3, Math.floor(h * 0.13)));
+      ctx.fillRect(Math.floor(x + w * 0.8), Math.floor(y + h * 0.2), Math.max(3, Math.floor(w * 0.2)), Math.floor(h * 0.32));
+    }
+
+    function drawDinoEntity(x, y, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const color = getActiveInkColor();
+
+      if (dinoImg) {
+        const w = dino.ducking && dino.grounded ? dino.duckW : dino.w;
+        const h = dino.ducking && dino.grounded ? dino.duckH : dino.h;
+        ctx.drawImage(dinoImg, x, y, w, h);
+        ctx.restore();
+        return;
+      }
+
+      if (isGameOver) {
+        drawPixelMatrix(SPRITE_DINO_DEAD, x, y, dino.w, dino.h, color);
+      } else if (dino.ducking && dino.grounded) {
+        const spr = animFrame === 0 ? SPRITE_DINO_DUCK1 : SPRITE_DINO_DUCK2;
+        drawPixelMatrix(spr, x, y, dino.duckW, dino.duckH, color);
+      } else {
+        const spr = (!dino.grounded || animFrame === 0) ? SPRITE_DINO_RUN1 : SPRITE_DINO_RUN2;
+        drawPixelMatrix(spr, x, y, dino.w, dino.h, color);
+      }
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const ink = getActiveInkColor();
+
+      if (isNightActive) {
+        ctx.fillStyle = ink;
+        stars.forEach((s, idx) => {
+          const twinkle = Math.sin(performance.now() * 0.004 + idx) > -0.3;
+          if (twinkle) ctx.fillRect(s.x, s.y, s.size, s.size);
+        });
+        ctx.fillRect(canvas.width - 135, 26, 18, 26);
+        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--canvas-bg').trim() || '#171717';
+        ctx.fillRect(canvas.width - 140, 29, 14, 20);
+      }
+
+      clouds.forEach(c => {
+        drawPixelMatrix(SPRITE_CLOUD, c.x, c.y, 46, 14, isNightActive ? 'rgba(224,224,224,0.28)' : 'rgba(83,83,83,0.32)');
+      });
+
+      const maxDur = limboMode ? LIMBO_DURATION : NORMAL_DURATION;
+      const ratio = Math.min(1, elapsedSeconds / maxDur);
+      const pctText = `${(ratio * 100).toFixed(2)}%`;
+
+      ctx.fillStyle = ink;
+      ctx.font = `bold 12px ${currentFontFamily}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(pctText, canvas.width - 14, 22);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(canvas.width - 114, 28, 100, 6);
+      ctx.fillRect(canvas.width - 114, 28, Math.floor(100 * ratio), 6);
+
+      if (noobMode && !limboMode) {
+        const t = performance.now() * 0.008;
+        const jitterX = Math.sin(t * 5) * 1.5;
+        const jitterY = Math.cos(t * 6) * 1.5;
+        ctx.fillStyle = skillGradient;
+        ctx.textAlign = 'left';
+        ctx.font = `bold 14px ${currentFontFamily}`;
+        ctx.fillText('skill issue', 14 + jitterX, 24 + jitterY);
+      }
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+
+      ctx.fillStyle = ink;
+      for (let gx = -groundOffset; gx < canvas.width; gx += 40) {
+        ctx.fillRect(Math.floor(gx + 8), GROUND_Y + 5, 6, 2);
+        ctx.fillRect(Math.floor(gx + 24), GROUND_Y + 9, 3, 2);
+      }
+
+      // Независимые фейковые кактусы-миражи по всей дороге в Лимбо-моде
+      if (limboMode) {
+        mirageCacti.forEach(m => {
+          const jitter = Math.sin(m.wobblePhase) * 28;
+          ctx.save();
+          ctx.globalAlpha = m.alpha;
+          drawCactusClassic(m.x + jitter, m.y, m.w, m.h, ink);
+          ctx.globalAlpha = m.alpha * 0.85;
+          drawCactusClassic(m.x - jitter * 1.2 + 18, m.y, m.w, m.h, ink);
+          ctx.restore();
+        });
+      }
+
+      if (limboMode && isRunning) {
+        const blurShift = Math.sin(performance.now() * 0.025) * 7;
+        drawDinoEntity(dino.x - blurShift, dino.y, dinoOpacity * 0.28);
+        drawDinoEntity(dino.x + blurShift, dino.y, dinoOpacity * 0.28);
+      }
+      drawDinoEntity(dino.x, dino.y, dinoOpacity);
+
+      if (showHitboxes && !limboMode) {
+        const pw = dino.ducking && dino.grounded ? dino.duckW : dino.w;
+        const ph = dino.ducking && dino.grounded ? dino.duckH : dino.h;
+        ctx.strokeStyle = '#00e676';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dino.x + 6, dino.y + 4, pw - 12, ph - 6);
+      }
+
+      obstacles.forEach(obs => {
+        if (obs.kind === 'ptero') {
+          const spr = pteroFrame === 0 ? SPRITE_PTERO_UP : SPRITE_PTERO_DOWN;
+          drawPixelMatrix(spr, obs.x, obs.y, obs.w, obs.h, ink);
+        } else if (limboMode && obs.limboPhantoms) {
+          // Жёсткое двоение и перепутывание: 14-24 фантома с одинаковой плотностью и подменой размеров
+          const swap = Math.sin(obs.phase * 1.4) > 0 && obs.swapTarget;
+          const dw = swap ? obs.swapTarget.w : obs.w;
+          const dh = swap ? obs.swapTarget.h : obs.h;
+          const dy = GROUND_Y - dh;
+
+          obs.limboPhantoms.forEach((ph) => {
+            const offset = Math.sin(obs.phase * ph.freq + ph.phaseOffset) * ph.ampX;
+            const useAlt = Math.cos(obs.phase * 1.2 + ph.phaseOffset) > 0;
+            const pw = useAlt ? ph.altSpec.w : dw;
+            const pHeight = useAlt ? ph.altSpec.h : dh;
+            ctx.save();
+            ctx.globalAlpha = ph.alphaBase;
+            drawCactusClassic(obs.x + offset, GROUND_Y - pHeight, pw, pHeight, ink);
+            ctx.restore();
+          });
+
+          // Настоящий кактус рисуется с той же яркостью, полностью растворяясь в толпе двойников
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          drawCactusClassic(obs.x, dy, dw, dh, ink);
+          ctx.restore();
+        } else {
+          drawCactusClassic(obs.x, obs.y, obs.w, obs.h, ink);
+        }
+
+        if (showHitboxes && !limboMode) {
+          ctx.strokeStyle = '#ff1744';
+          ctx.lineWidth = 2;
+          const ox = obs.x + (obs.kind === 'ptero' ? 5 : 3);
+          const oy = obs.y + (obs.kind === 'ptero' ? 9 : 4);
+          const ow = obs.w - (obs.kind === 'ptero' ? 10 : 6);
+          const oh = obs.h - (obs.kind === 'ptero' ? 16 : 6);
+          ctx.strokeRect(ox, oy, ow, oh);
+        }
+      });
+
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.font = `bold 13px ${currentFontFamily}`;
+
+      if (!isRunning && !isGameOver && !isVictory) {
+        ctx.fillText('НАЖМИТЕ ПРОБЕЛ ИЛИ КЛИКНИТЕ ДЛЯ СТАРТА', canvas.width / 2, 102);
+        if (statusBanner) {
+          ctx.font = `bold 11px ${currentFontFamily}`;
+          ctx.fillText(statusBanner, canvas.width / 2, 126);
+        }
+      } else if (isGameOver) {
+        ctx.fillText(`GAME OVER — ПРОЙДЕНО ${pctText}`, canvas.width / 2, 96);
+        ctx.font = `bold 11px ${currentFontFamily}`;
+        ctx.fillText('НАЖМИТЕ ПРОБЕЛ ИЛИ КЛИКНИТЕ ДЛЯ РЕСТАРТА', canvas.width / 2, 120);
+      } else if (isVictory) {
+        ctx.fillText(`ПОБЕДА! ВЫ ПРОШЛИ 100.00% (${formatTime(maxDur)})!`, canvas.width / 2, 96);
+        ctx.font = `bold 11px ${currentFontFamily}`;
+        ctx.fillText('НАЖМИТЕ ПРОБЕЛ ДЛЯ НОВОГО ЗАБЕГА', canvas.width / 2, 120);
+      }
+    }
+
+    function loop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0);
+      lastTimestamp = timestamp;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    updateTogglesUI();
+    updateHUD();
+    renderLeaderboard();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
